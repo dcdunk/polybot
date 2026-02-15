@@ -52,6 +52,7 @@ class BTC5MOrderflowDetector(BaseDetector):
     def __init__(
         self,
         order_size: float = 50.0,
+        max_live_order_size: float | None = None,
         min_trades: int = 6,
         trade_window_size: int = 20,
         entry_delay_seconds: float = 20.0,
@@ -63,6 +64,7 @@ class BTC5MOrderflowDetector(BaseDetector):
         weight_return: float = 0.15,
     ) -> None:
         self._order_size = order_size
+        self._max_live_order_size = max_live_order_size
         self._min_trades = min_trades
         self._entry_delay_seconds = entry_delay_seconds
         self._no_entry_before_close_seconds = no_entry_before_close_seconds
@@ -168,11 +170,15 @@ class BTC5MOrderflowDetector(BaseDetector):
         if target_book.best_ask is None:
             return None
 
-        vwap, fillable = target_book.simulate_buy(self._order_size)
+        requested_size = self._order_size
+        if self._max_live_order_size is not None:
+            requested_size = min(requested_size, self._max_live_order_size)
+
+        vwap, fillable = target_book.simulate_buy(requested_size)
         if fillable <= 0:
             return None
 
-        fill_size = min(fillable, self._order_size)
+        fill_size = min(fillable, requested_size)
         fill_cost = vwap * fill_size
         edge_used = min(abs(edge), self._edge_cap)
         expected_profit = fill_cost * edge_used

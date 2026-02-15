@@ -1,12 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import { getApiBase } from "../config/runtime";
 import type { BotControlResponse, BotStatus } from "../types";
 
-const API_BASE =
-  import.meta.env.MODE === "development"
-    ? `http://${window.location.hostname}:8080`
-    : "";
-
-const BOT_CONTROL_URL = `${API_BASE}/api/bot/control`;
+const BOT_CONTROL_URL = `${getApiBase()}/api/bot/control`;
 
 interface Props {
   status: BotStatus | null;

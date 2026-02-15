@@ -1,11 +1,12 @@
 # polymarket-arb
 
-A Polymarket arbitrage detection and paper trading bot. Monitors prediction markets in real time for mispriced outcomes, detects opportunities across 9 strategies, and executes trades with realistic position tracking and mark-to-market pricing.
+A Polymarket arbitrage detection bot with paper mode across all strategies and guarded live execution for BTC 5-minute orderflow. It monitors prediction markets in real time for mispriced outcomes, detects opportunities across 9 strategies, and executes with position tracking and mark-to-market pricing.
 
 ## Features
 
 - **9 detection strategies** -- from guaranteed-payout arbitrage to directional signal trading
 - **Realistic paper trading** -- instant-settle strategies record profit immediately; directional strategies hold positions with mark-to-market, take-profit, stop-loss, and time expiry
+- **Guarded live execution (BTC 5M only)** -- strict FOK limit orders, allowlist gating, and live notional/error caps
 - **Real-time data** -- WebSocket order book streaming with delta updates
 - **Rolling BTC 5M discovery** -- dynamic discovery and live subscription for `btc-updown-5m-*` markets
 - **Live dashboard** -- React + TypeScript frontend with metrics, P&L charts, and trade history
@@ -53,7 +54,7 @@ src/
 
 frontend/               # React + TypeScript dashboard (Vite + Recharts)
 config/                 # Pydantic settings (env-driven)
-tests/                  # 249 tests (pytest + pytest-asyncio)
+tests/                  # Test suite (pytest + pytest-asyncio)
 ```
 
 The bot runs as a single async process with concurrent tasks for WebSocket streaming, detection scanning, position management, metrics broadcasting, and the dashboard server.
@@ -110,6 +111,17 @@ All settings use the `POLY_` env prefix. Copy `.env.example` to `.env`:
 | Variable | Default | Description |
 |---|---|---|
 | `POLY_EXECUTION_MODE` | `paper` | `paper` or `live` |
+| `POLY_LIVE_ENABLE` | `false` | Explicit arm switch for live execution |
+| `POLY_LIVE_REQUIRE_EXPLICIT_ENABLE` | `true` | Require `POLY_LIVE_ENABLE=true` before any live order |
+| `POLY_LIVE_ENABLED_STRATEGIES` | `btc_5m_orderflow` | Comma-separated strategy allowlist for live mode |
+| `POLY_LIVE_ORDER_TYPE` | `FOK` | Live order type, fixed to FOK in current release |
+| `POLY_LIVE_PRICE_PROTECTION_BPS` | `25` | Limit-price protection band on live BUY submissions |
+| `POLY_LIVE_MAX_NOTIONAL_PER_ORDER` | `10.0` | Hard max notional per live order ($) |
+| `POLY_LIVE_MAX_DAILY_NOTIONAL` | `100.0` | Hard max aggregate live notional per day ($) |
+| `POLY_LIVE_MAX_CONSECUTIVE_ORDER_ERRORS` | `3` | Kill switch threshold for consecutive live order failures |
+| `POLY_LIVE_MAX_FILLS` | `0` | Kill switch fill cap for live pilot sessions (`0` disables cap) |
+| `POLY_LIVE_ORDER_RECONCILE_TIMEOUT_SECONDS` | `3.0` | Max reconciliation window for post-submit fill lookup |
+| `POLY_LIVE_ALLOW_API_DERIVE` | `false` | Allow deriving API credentials when key/secret/passphrase are unset |
 | `POLY_MIN_PROFIT_THRESHOLD` | `0.05` | Minimum profit ($) to consider an opportunity |
 | `POLY_MAX_SLIPPAGE_BPS` | `50` | Maximum slippage in basis points |
 
@@ -167,13 +179,22 @@ Only markets that are active, open, orderbook-enabled, accepting orders, and cur
 | `POLY_BTC5M_WEIGHT_MICROPRICE` | `0.50` | Weight for microprice component |
 | `POLY_BTC5M_WEIGHT_IMBALANCE` | `0.35` | Weight for L1 imbalance component |
 | `POLY_BTC5M_WEIGHT_RETURN` | `0.15` | Weight for short return component |
+| `POLY_LIVE_BTC5M_ORDER_SIZE_CAP` | `5.0` | Hard share cap applied to emitted BTC5M live entries |
+
+### Live Pilot Guardrails
+
+- Live execution is currently scoped to `btc_5m_orderflow` only.
+- Live submissions are one-shot `FOK` limit orders on Polymarket CLOB.
+- If `POLY_EXECUTION_MODE=live` and preflight fails, the bot engages kill switch and does not start trading loops.
+- Optional pilot stop rule: set `POLY_LIVE_MAX_FILLS` to auto-stop after N successful live fills.
+- Dashboard trade records include `execution_mode`, `order_id`, `venue`, `fill_price`, and `fill_size` so paper and live performance can be separated cleanly.
 
 See `config/settings.py` for the full list of options with descriptions and defaults.
 
 ## Testing
 
 ```bash
-make test                               # all 249 tests
+make test                               # full test suite
 pytest tests/test_position_manager.py   # specific file
 pytest tests/ -k "momentum"            # by keyword
 ```
@@ -231,7 +252,7 @@ polymarket-arb/
 │   └── risk/
 │       ├── kill_switch.py          # Emergency stop
 │       └── risk_manager.py         # Risk evaluation gate
-├── tests/                          # 249 tests
+├── tests/                          # Test suite
 ├── .env.example
 ├── Makefile
 └── pyproject.toml
@@ -248,4 +269,4 @@ polymarket-arb/
 
 ## Status
 
-This is an experimental/personal project. There is no license file. Use at your own risk. The bot defaults to paper trading mode -- live execution is not fully implemented.
+This is an experimental/personal project. There is no license file. Use at your own risk. The bot defaults to paper mode. Live mode is intentionally narrow and guarded, and should be used with tiny funded limits first.

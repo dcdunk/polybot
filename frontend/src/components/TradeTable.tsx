@@ -19,6 +19,8 @@ export function TradeTable({ trades, embedded = false, limit }: Props) {
               <th>Time</th>
               <th>ID</th>
               <th>Type</th>
+              <th>Mode</th>
+              <th>Order</th>
               <th>Profit</th>
               <th>Cost</th>
               <th>Slippage</th>
@@ -29,7 +31,7 @@ export function TradeTable({ trades, embedded = false, limit }: Props) {
           <tbody>
             {displayedTrades.length === 0 ? (
               <tr>
-                <td colSpan={8} className="table-empty">
+                <td colSpan={10} className="table-empty">
                   No trades yet
                 </td>
               </tr>
@@ -39,6 +41,8 @@ export function TradeTable({ trades, embedded = false, limit }: Props) {
                   <td>{new Date(t.timestamp).toLocaleTimeString()}</td>
                   <td className="mono">{t.opportunity_id.slice(0, 8)}</td>
                   <td>{t.type.replace("_", " ")}</td>
+                  <td className="mono">{(t.execution_mode ?? "paper").toUpperCase()}</td>
+                  <td className="mono">{t.order_id ? t.order_id.slice(0, 8) : "--"}</td>
                   <td className={t.actual_profit >= 0 ? "positive" : "negative"}>
                     ${t.actual_profit.toFixed(2)}
                   </td>

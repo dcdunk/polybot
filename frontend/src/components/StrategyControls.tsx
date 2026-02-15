@@ -1,12 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { getApiBase } from "../config/runtime";
 import type { StrategyControl, UpdateStrategyResponse } from "../types";
 
-const API_BASE =
-  import.meta.env.MODE === "development"
-    ? `http://${window.location.hostname}:8080`
-    : "";
-
-const STRATEGIES_URL = `${API_BASE}/api/strategies`;
+const STRATEGIES_URL = `${getApiBase()}/api/strategies`;
 
 interface ApiErrorDetail {
   message?: string;
@@ -126,7 +122,7 @@ export function StrategyControls({ embedded = false }: { embedded?: boolean }) {
         return;
       }
 
-      const previous = strategies;
+      const previousEnabled = strategy.enabled;
       setPending(strategy.id, true);
       setControlsError("");
 
@@ -139,7 +135,11 @@ export function StrategyControls({ embedded = false }: { embedded?: boolean }) {
         applyStrategyUpdate(result.strategy);
         setMessage(strategy.id, result.message);
       } catch (error) {
-        setStrategies(previous);
+        setStrategies((prev) =>
+          prev.map((row) =>
+            row.id === strategy.id ? { ...row, enabled: previousEnabled } : row
+          )
+        );
 
         const err = error as Error & { status?: number; detail?: ApiErrorDetail };
         const detail = err.detail;
@@ -167,7 +167,6 @@ export function StrategyControls({ embedded = false }: { embedded?: boolean }) {
       callToggleApi,
       setMessage,
       setPending,
-      strategies,
     ]
   );
 
@@ -240,10 +239,18 @@ export function StrategyControls({ embedded = false }: { embedded?: boolean }) {
               position(s). Choose one action.
             </p>
             <div className="strategy-modal-actions">
-              <button className="strategy-btn strategy-btn-danger" onClick={forceCloseAndDisable}>
+              <button
+                className="strategy-btn strategy-btn-danger"
+                onClick={forceCloseAndDisable}
+                disabled={pendingIds.has(forceCloseModal.strategyId)}
+              >
                 Force Close And Disable
               </button>
-              <button className="strategy-btn" onClick={cancelForceClose}>
+              <button
+                className="strategy-btn"
+                onClick={cancelForceClose}
+                disabled={pendingIds.has(forceCloseModal.strategyId)}
+              >
                 Cancel
               </button>
             </div>

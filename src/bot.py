@@ -10,7 +10,7 @@ from typing import Any, Coroutine
 import structlog
 
 from config.settings import Settings
-from src.core.enums import ArbitrageType, OpportunityStatus
+from src.core.enums import ArbitrageType, ExecutionMode, OpportunityStatus
 from src.core.events import EventBus
 from src.core.models import ArbitrageOpportunity
 from src.core.strategy_state_store import StrategyStateStore
@@ -317,6 +317,11 @@ class PolymarketBot:
             arb_type=ArbitrageType.BTC_5M_ORDERFLOW,
             detector=BTC5MOrderflowDetector(
                 order_size=self.settings.btc5m_order_size,
+                max_live_order_size=(
+                    self.settings.live_btc5m_order_size_cap
+                    if self.settings.execution_mode == ExecutionMode.LIVE
+                    else None
+                ),
                 min_trades=self.settings.btc5m_min_trades,
                 trade_window_size=self.settings.btc5m_trade_window_size,
                 entry_delay_seconds=self.settings.btc5m_entry_delay_seconds,
@@ -498,6 +503,21 @@ class PolymarketBot:
             min_profit=self.settings.min_profit_threshold,
             strategies=[d.name for d in self.detectors],
         )
+
+        if self.settings.execution_mode == ExecutionMode.LIVE:
+            try:
+                preflight = await self.executor.preflight_live()
+                logger.info(
+                    "Live preflight passed",
+                    address=preflight.get("address", ""),
+                    live_enable=self.settings.live_enable,
+                )
+            except Exception as exc:
+                reason = f"Live preflight failed: {exc}"
+                self.kill_switch.engage(reason)
+                logger.error(reason)
+                await self.stop()
+                return
 
         # Fetch markets
         await self._load_markets()
@@ -872,7 +892,10 @@ class PolymarketBot:
 
         self.metrics.record_detection()
 
-        decision = self.risk_manager.evaluate(opportunity)
+        decision = self.risk_manager.evaluate(
+            opportunity,
+            execution_mode=self.settings.execution_mode,
+        )
         if not decision.approved:
             self.metrics.record_rejection()
             logger.debug(
@@ -886,6 +909,8 @@ class PolymarketBot:
         result = await self.executor.execute(opportunity)
 
         if result.success:
+            if result.execution_mode == "live":
+                self.risk_manager.record_live_order_success(result.total_cost)
             if self.position_manager and PositionManager.is_deferred(opportunity.type):
                 self.position_manager.open_position(opportunity, result)
                 self.metrics.record_execution(
@@ -920,6 +945,10 @@ class PolymarketBot:
                     "result": result,
                 })
         else:
+            if result.execution_mode == "live":
+                self.risk_manager.record_live_order_error(
+                    result.error or "live_execution_failed"
+                )
             self.metrics.record_failure()
             self.pnl_tracker.record_trade(opportunity, result)
             await self.event_bus.publish("arb_trade_executed", {

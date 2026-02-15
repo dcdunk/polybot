@@ -3,6 +3,7 @@ import { StatusBar } from "./components/StatusBar";
 import { PnLChart } from "./components/PnLChart";
 import { StrategyControls } from "./components/StrategyControls";
 import { TradeTable } from "./components/TradeTable";
+import { getWsUrl } from "./config/runtime";
 import { Shell } from "./components/dashboard/Shell";
 import { Grid } from "./components/dashboard/Grid";
 import { Panel } from "./components/dashboard/Panel";
@@ -11,10 +12,7 @@ import { AccountCorePanel } from "./components/AccountCorePanel";
 import { ExecutionSnapshotPanel } from "./components/ExecutionSnapshotPanel";
 import { RiskLimitsPanel } from "./components/RiskLimitsPanel";
 
-const WS_URL =
-  import.meta.env.MODE === "development"
-    ? `ws://${window.location.hostname}:8080/ws`
-    : `ws://${window.location.host}/ws`;
+const WS_URL = getWsUrl();
 
 function App() {
   const { metrics, trades, status, connected, positions } = useWebSocket(WS_URL);

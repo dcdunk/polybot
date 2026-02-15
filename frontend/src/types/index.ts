@@ -29,6 +29,8 @@ export interface MetricsSnapshot {
   total_exposure: number;
   open_positions: number;
   unrealized_pnl: number;
+  live_successful_fills_count: number;
+  live_fill_cap: number;
 }
 
 export interface TradeRecord {
@@ -44,6 +46,11 @@ export interface TradeRecord {
   latency_ms: number;
   success: boolean;
   error: string;
+  execution_mode?: string;
+  order_id?: string | null;
+  venue?: string;
+  fill_price?: number | null;
+  fill_size?: number | null;
 }
 
 export interface InitialStateMessage {

@@ -185,6 +185,11 @@ class ExecutionResult:
     latency_ms: float = 0.0
     timestamp: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     error: str = ""
+    execution_mode: str = "paper"
+    order_id: str | None = None
+    venue: str = "simulated"
+    fill_price: float | None = None
+    fill_size: float | None = None
 
 
 @dataclass

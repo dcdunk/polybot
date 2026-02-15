@@ -34,6 +34,8 @@ class MetricsSnapshot(BaseModel):
     total_exposure: float
     open_positions: int
     unrealized_pnl: float
+    live_successful_fills_count: int = 0
+    live_fill_cap: int = 0
 
 
 class TradeRecord(BaseModel):
@@ -49,6 +51,11 @@ class TradeRecord(BaseModel):
     latency_ms: float
     success: bool
     error: str = ""
+    execution_mode: str = "paper"
+    order_id: str | None = None
+    venue: str = "simulated"
+    fill_price: float | None = None
+    fill_size: float | None = None
 
 
 class PositionRecord(BaseModel):

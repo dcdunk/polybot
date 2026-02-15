@@ -29,6 +29,11 @@ class TradeRecord:
     latency_ms: float
     success: bool
     error: str = ""
+    execution_mode: str = "paper"
+    order_id: str | None = None
+    venue: str = "simulated"
+    fill_price: float | None = None
+    fill_size: float | None = None
 
 
 class PnLTracker:
@@ -73,6 +78,11 @@ class PnLTracker:
             latency_ms=result.latency_ms,
             success=result.success,
             error=result.error,
+            execution_mode=result.execution_mode,
+            order_id=result.order_id,
+            venue=result.venue,
+            fill_price=result.fill_price,
+            fill_size=result.fill_size,
         )
 
         # Update running totals
@@ -127,6 +137,11 @@ class PnLTracker:
             latency_ms=0.0,
             success=True,
             error="",
+            execution_mode=getattr(position, "execution_mode", "paper"),
+            order_id=getattr(position, "entry_order_id", None),
+            venue=getattr(position, "venue", "simulated"),
+            fill_price=position.exit_price if position.exit_price > 0 else None,
+            fill_size=position.size,
         )
 
         # Update running totals

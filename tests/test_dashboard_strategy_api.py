@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -37,7 +38,12 @@ class _FakeBot:
         self.metrics = BotMetrics()
         self.pnl_tracker = PnLTracker(str(tmp_path / "trades"))
         self.kill_switch = KillSwitch()
-        self.risk_manager = SimpleNamespace(daily_pnl=0.0, total_exposure=0.0)
+        self.risk_manager = SimpleNamespace(
+            daily_pnl=0.0,
+            total_exposure=0.0,
+            live_successful_fills_count=0,
+            live_fill_cap=0,
+        )
         self.market_store = SimpleNamespace(market_count=0)
         self.position_manager = None
         self._running = True
@@ -111,7 +117,18 @@ def test_get_strategies_returns_runtime_list(tmp_path):
     assert response.status_code == 200
     payload = response.json()
     assert isinstance(payload, list)
+    assert set(payload[0].keys()) == {
+        "id",
+        "name",
+        "description",
+        "enabled",
+        "available",
+        "unavailable_reason",
+        "settlement_type",
+        "open_positions",
+    }
     assert payload[0]["id"] == "momentum"
+    assert isinstance(payload[0]["open_positions"], int)
 
 
 def test_patch_strategy_succeeds_without_token(tmp_path):
@@ -126,6 +143,17 @@ def test_patch_strategy_succeeds_without_token(tmp_path):
     assert response.status_code == 200
     payload = response.json()
     assert payload["changed"] is True
+    assert set(payload.keys()) == {"strategy", "changed", "open_positions_closed", "message"}
+    assert set(payload["strategy"].keys()) == {
+        "id",
+        "name",
+        "description",
+        "enabled",
+        "available",
+        "unavailable_reason",
+        "settlement_type",
+        "open_positions",
+    }
     assert payload["strategy"]["enabled"] is False
 
 
@@ -161,8 +189,10 @@ def test_get_bot_control_returns_trading_state(tmp_path):
 
     assert response.status_code == 200
     payload = response.json()
+    assert set(payload.keys()) == {"changed", "trading_enabled", "message"}
     assert payload["trading_enabled"] is True
     assert payload["changed"] is False
+    assert isinstance(payload["message"], str)
 
 
 def test_patch_bot_control_toggles_state(tmp_path):
@@ -173,8 +203,10 @@ def test_patch_bot_control_toggles_state(tmp_path):
 
     assert response.status_code == 200
     payload = response.json()
+    assert set(payload.keys()) == {"changed", "trading_enabled", "message"}
     assert payload["changed"] is True
     assert payload["trading_enabled"] is False
+    assert payload["message"] == "Trading stopped"
 
 
 def test_status_payload_includes_trading_enabled(tmp_path):
@@ -184,3 +216,81 @@ def test_status_payload_includes_trading_enabled(tmp_path):
     status = server._build_status()
 
     assert status.trading_enabled is True
+
+
+def test_metrics_payload_includes_live_fill_fields(tmp_path):
+    bot = _FakeBot(tmp_path)
+    bot.risk_manager.live_successful_fills_count = 4
+    bot.risk_manager.live_fill_cap = 10
+    client = TestClient(DashboardServer(bot).app)
+
+    response = client.get("/api/metrics")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["live_successful_fills_count"] == 4
+    assert payload["live_fill_cap"] == 10
+
+
+def test_trades_endpoint_supports_live_fields_and_backward_compat(tmp_path):
+    bot = _FakeBot(tmp_path)
+    journal_path = bot.pnl_tracker._journal_path
+    journal_path.parent.mkdir(parents=True, exist_ok=True)
+
+    legacy_record = {
+        "timestamp": "2026-01-01T00:00:00+00:00",
+        "opportunity_id": "legacy_1",
+        "type": "momentum",
+        "condition_id": "cond_1",
+        "expected_profit": 1.0,
+        "expected_cost": 10.0,
+        "actual_cost": 10.0,
+        "actual_profit": 0.5,
+        "slippage": 0.0,
+        "latency_ms": 12.0,
+        "success": True,
+        "error": "",
+    }
+    live_record = {
+        "timestamp": "2026-01-01T00:01:00+00:00",
+        "opportunity_id": "live_1",
+        "type": "btc_5m_orderflow",
+        "condition_id": "cond_2",
+        "expected_profit": 0.2,
+        "expected_cost": 2.5,
+        "actual_cost": 2.6,
+        "actual_profit": 0.1,
+        "slippage": 0.1,
+        "latency_ms": 24.0,
+        "success": True,
+        "error": "",
+        "execution_mode": "live",
+        "order_id": "ord_123",
+        "venue": "polymarket_clob",
+        "fill_price": 0.52,
+        "fill_size": 5.0,
+    }
+    with journal_path.open("w", encoding="utf-8") as handle:
+        handle.write(json.dumps(legacy_record) + "\n")
+        handle.write(json.dumps(live_record) + "\n")
+
+    client = TestClient(DashboardServer(bot).app)
+    response = client.get("/api/trades")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert len(payload) == 2
+
+    newest = payload[0]
+    assert newest["opportunity_id"] == "live_1"
+    assert newest["execution_mode"] == "live"
+    assert newest["order_id"] == "ord_123"
+    assert newest["venue"] == "polymarket_clob"
+    assert newest["fill_price"] == 0.52
+    assert newest["fill_size"] == 5.0
+
+    legacy = payload[1]
+    assert legacy["opportunity_id"] == "legacy_1"
+    assert legacy["execution_mode"] == "paper"
+    assert legacy["order_id"] is None
+    assert legacy["venue"] == "simulated"

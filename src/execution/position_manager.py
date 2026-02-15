@@ -45,6 +45,9 @@ class Position:
     closed_at: datetime | None = None
     exit_price: float = 0.0
     realized_pnl: float = 0.0
+    execution_mode: str = "paper"
+    entry_order_id: str | None = None
+    venue: str = "simulated"
 
 
 class PositionManager:
@@ -140,6 +143,9 @@ class PositionManager:
             entry_cost=execution_result.total_cost,
             opened_at=datetime.now(timezone.utc),
             current_price=entry_price,
+            execution_mode=execution_result.execution_mode,
+            entry_order_id=execution_result.order_id,
+            venue=execution_result.venue,
         )
         self._positions[pos.id] = pos
 

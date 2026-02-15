@@ -17,9 +17,16 @@ function formatRunState(status: BotStatus | null): string {
 }
 
 export function RiskLimitsPanel({ metrics, status }: RiskLimitsPanelProps) {
+  const liveFillLabel = metrics
+    ? metrics.live_fill_cap > 0
+      ? `${metrics.live_successful_fills_count} / ${metrics.live_fill_cap}`
+      : `${metrics.live_successful_fills_count}`
+    : "--";
+
   const rows = [
     ["State", formatRunState(status)],
     ["Kill Switch", status?.kill_switch_engaged ? status.kill_switch_reason : "Clear"],
+    ["Live Fills", liveFillLabel],
     ["Exposure", metrics ? fmtCurrency(metrics.total_exposure) : "--"],
     ["Daily P&L", metrics ? fmtCurrency(metrics.daily_pnl) : "--"],
     ["Unrealized P&L", metrics ? fmtCurrency(metrics.unrealized_pnl) : "--"],

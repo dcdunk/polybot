@@ -37,10 +37,7 @@ body,
 body {
   margin: 0;
   color: var(--text-0);
-  background:
-    radial-gradient(1300px 700px at 4% 2%, rgba(91, 118, 255, 0.38), transparent 65%),
-    radial-gradient(1100px 900px at 95% 94%, rgba(111, 83, 247, 0.22), transparent 62%),
-    linear-gradient(180deg, #0a1040 0%, #160f2f 42%, #080b16 100%);
+  background: var(--bg-0);
   font-family: "Space Grotesk", "Sora", sans-serif;
   font-size: 13px;
   line-height: 1.4;

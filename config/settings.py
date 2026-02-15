@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings
 
 from src.core.enums import ExecutionMode
@@ -26,6 +26,57 @@ class Settings(BaseSettings):
 
     # Execution
     execution_mode: ExecutionMode = ExecutionMode.PAPER
+    live_enable: bool = Field(
+        default=False,
+        description=(
+            "Explicit live execution arm switch. Must be true (with execution_mode=live) "
+            "before real orders can be submitted."
+        ),
+    )
+    live_require_explicit_enable: bool = Field(
+        default=True,
+        description="Require POLY_LIVE_ENABLE=true before submitting live orders",
+    )
+    live_enabled_strategies: str = Field(
+        default="btc_5m_orderflow",
+        description="Comma-separated strategy ids allowed in live mode",
+    )
+    live_order_type: str = Field(
+        default="FOK",
+        description="Live order type for real execution (v1 supports FOK only)",
+    )
+    live_price_protection_bps: int = Field(
+        default=25,
+        description="Additional bps above detector limit for protected live BUY orders",
+    )
+    live_max_notional_per_order: float = Field(
+        default=10.0,
+        description="Maximum dollar notional allowed per live order",
+    )
+    live_max_daily_notional: float = Field(
+        default=100.0,
+        description="Maximum aggregate dollar notional for live orders per day",
+    )
+    live_max_consecutive_order_errors: int = Field(
+        default=3,
+        description="Kill switch engages after this many consecutive live order failures",
+    )
+    live_max_fills: int = Field(
+        default=0,
+        description="Max successful live fills before kill switch engages (0 disables cap)",
+    )
+    live_order_reconcile_timeout_seconds: float = Field(
+        default=3.0,
+        description="Max seconds to poll order status for live fill reconciliation",
+    )
+    live_btc5m_order_size_cap: float = Field(
+        default=5.0,
+        description="Hard max share size for live BTC 5m entries",
+    )
+    live_allow_api_derive: bool = Field(
+        default=False,
+        description="Allow deriving CLOB API creds from private key when key/secret/passphrase are unset",
+    )
     min_profit_threshold: float = Field(
         default=0.05,
         description="Minimum profit in dollars to consider an opportunity ($0.05)",
@@ -332,3 +383,22 @@ class Settings(BaseSettings):
         "env_file_encoding": "utf-8",
         "extra": "ignore",
     }
+
+    @field_validator("live_order_type", mode="before")
+    @classmethod
+    def _normalize_live_order_type(cls, value: str) -> str:
+        if value is None:
+            return "FOK"
+        normalized = str(value).upper().strip()
+        if normalized != "FOK":
+            raise ValueError("POLY_LIVE_ORDER_TYPE must be FOK in this release")
+        return normalized
+
+    def live_enabled_strategy_set(self) -> set[str]:
+        raw = self.live_enabled_strategies or ""
+        parsed = {
+            token.strip().lower()
+            for token in raw.split(",")
+            if token.strip()
+        }
+        return parsed or {"btc_5m_orderflow"}

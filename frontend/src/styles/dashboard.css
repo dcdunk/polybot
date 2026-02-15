@@ -4,77 +4,15 @@
 
 .dashboard-backdrop {
   min-height: 100vh;
-  padding: 22px;
+  padding: 0;
 }
 
 .dashboard-shell {
-  max-width: 1520px;
-  margin: 0 auto;
-  border: 1px solid var(--line-1);
-  border-radius: var(--shell-radius);
+  width: 100%;
+  min-height: 100vh;
   overflow: hidden;
   background: linear-gradient(180deg, rgba(7, 11, 22, 0.96) 0%, rgba(5, 8, 17, 0.98) 100%);
-  box-shadow: var(--shadow-shell);
   backdrop-filter: blur(8px);
-}
-
-.shell-chrome {
-  height: 50px;
-  display: grid;
-  grid-template-columns: 200px 1fr 120px;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 0 var(--space-4);
-  border-bottom: 1px solid var(--line-0);
-  background: linear-gradient(180deg, rgba(11, 15, 29, 0.95), rgba(8, 11, 21, 0.95));
-}
-
-.shell-dots {
-  display: flex;
-  gap: 7px;
-}
-
-.shell-dot {
-  width: 11px;
-  height: 11px;
-  border-radius: 999px;
-}
-
-.shell-dot-red {
-  background: #fb5f57;
-}
-
-.shell-dot-yellow {
-  background: #fdbc2f;
-}
-
-.shell-dot-green {
-  background: #28c840;
-}
-
-.shell-address {
-  justify-self: center;
-  width: min(560px, 100%);
-  text-align: center;
-  font-family: "IBM Plex Mono", "JetBrains Mono", monospace;
-  color: var(--text-1);
-  border: 1px solid var(--line-0);
-  border-radius: 999px;
-  padding: 7px 14px;
-  letter-spacing: 0.06em;
-}
-
-.shell-actions {
-  justify-self: end;
-  display: flex;
-  gap: var(--space-2);
-}
-
-.shell-action {
-  width: 13px;
-  height: 13px;
-  border: 1px solid var(--line-1);
-  border-radius: 3px;
 }
 
 .shell-topbar {
@@ -696,10 +634,6 @@
 }
 
 @media (max-width: 900px) {
-  .shell-chrome {
-    grid-template-columns: 130px 1fr 80px;
-  }
-
   .status-bar {
     grid-template-columns: 1fr;
   }
@@ -710,10 +644,6 @@
 }
 
 @media (max-width: 767px) {
-  .dashboard-backdrop {
-    padding: 8px;
-  }
-
   .dashboard-grid {
     grid-template-columns: 1fr;
     grid-template-areas:
@@ -724,14 +654,6 @@
       "performance"
       "activity"
       "risk";
-  }
-
-  .shell-chrome {
-    display: none;
-  }
-
-  .shell-topbar {
-    border-top: 1px solid var(--line-0);
   }
 
   .dashboard-panel {

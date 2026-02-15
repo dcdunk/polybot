@@ -152,6 +152,25 @@ class TestBTC5MOrderflowDetector:
         assert first is not None
         assert second is None
 
+    def test_live_size_cap_clamps_signal_size(self):
+        detector = BTC5MOrderflowDetector(
+            order_size=50.0,
+            max_live_order_size=5.0,
+            min_trades=2,
+            edge_threshold=0.001,
+        )
+        market = _make_market(
+            up_bids=[(0.50, 500)],
+            up_asks=[(0.52, 500)],
+        )
+        detector._tape.record("tok_up", 0.50)
+        detector._tape.record("tok_up", 0.52)
+
+        opp = detector.detect(market)
+
+        assert opp is not None
+        assert opp.trades[0].size <= 5.0
+
     @pytest.mark.asyncio
     async def test_initialize_requires_event_bus(self):
         detector = BTC5MOrderflowDetector()

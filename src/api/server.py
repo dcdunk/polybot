@@ -177,6 +177,11 @@ class DashboardServer:
             latency_ms=result.latency_ms,
             success=result.success,
             error=result.error,
+            execution_mode=result.execution_mode,
+            order_id=result.order_id,
+            venue=result.venue,
+            fill_price=result.fill_price,
+            fill_size=result.fill_size,
         )
         msg = NewTrade(trade=record)
         await self._broadcast(msg.model_dump_json())
@@ -255,6 +260,8 @@ class DashboardServer:
                 if self.bot.position_manager
                 else 0.0
             ),
+            live_successful_fills_count=getattr(r, "live_successful_fills_count", 0),
+            live_fill_cap=getattr(r, "live_fill_cap", 0),
         )
 
     def _build_status(self) -> BotStatus:

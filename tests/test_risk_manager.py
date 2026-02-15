@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from config.settings import Settings
-from src.core.enums import ArbitrageType, Side
+from src.core.enums import ArbitrageType, ExecutionMode, Side
 from src.core.models import ArbitrageOpportunity, PlannedTrade
 from src.risk.kill_switch import KillSwitch
 from src.risk.risk_manager import RiskManager
@@ -125,3 +125,105 @@ class TestRiskManager:
         opp = _make_opportunity(profit=1.0, cost=90.0, condition_id="cond_2")
         decision = self.rm.evaluate(opp)
         assert decision.approved
+
+    def test_live_rejects_per_order_notional_cap(self):
+        self.settings.live_enable = True
+        self.settings.live_max_notional_per_order = 5.0
+        self.settings.live_enabled_strategies = "btc_5m_orderflow"
+        opp = ArbitrageOpportunity(
+            type=ArbitrageType.BTC_5M_ORDERFLOW,
+            condition_id="cond_live",
+            trades=[
+                PlannedTrade(
+                    token_id="tok_up",
+                    condition_id="cond_live",
+                    side=Side.BUY,
+                    size=20.0,
+                    limit_price=0.5,
+                    expected_fill_price=0.5,
+                )
+            ],
+            expected_profit=1.0,
+            expected_cost=10.0,
+        )
+
+        decision = self.rm.evaluate(opp, execution_mode=ExecutionMode.LIVE)
+
+        assert not decision.approved
+        assert "per-order notional cap" in decision.reason
+
+    def test_live_rejects_non_btc5m_strategy(self):
+        self.settings.live_enable = True
+        self.settings.live_enabled_strategies = "single_condition"
+        opp = _make_opportunity(profit=1.0, cost=10.0)
+
+        decision = self.rm.evaluate(opp, execution_mode=ExecutionMode.LIVE)
+
+        assert not decision.approved
+        assert "limited to btc_5m_orderflow" in decision.reason
+
+    def test_live_rejects_daily_notional_cap(self):
+        self.settings.live_enable = True
+        self.settings.live_max_daily_notional = 15.0
+        self.settings.live_max_notional_per_order = 100.0
+        self.settings.live_enabled_strategies = "btc_5m_orderflow"
+        self.rm.record_live_order_success(10.0)
+        opp = ArbitrageOpportunity(
+            type=ArbitrageType.BTC_5M_ORDERFLOW,
+            condition_id="cond_live",
+            trades=[
+                PlannedTrade(
+                    token_id="tok_up",
+                    condition_id="cond_live",
+                    side=Side.BUY,
+                    size=20.0,
+                    limit_price=0.5,
+                    expected_fill_price=0.5,
+                )
+            ],
+            expected_profit=1.0,
+            expected_cost=10.0,
+        )
+
+        decision = self.rm.evaluate(opp, execution_mode=ExecutionMode.LIVE)
+
+        assert not decision.approved
+        assert "daily notional cap exceeded" in decision.reason
+
+    def test_live_order_error_threshold_engages_kill_switch(self):
+        self.settings.live_max_consecutive_order_errors = 2
+        self.rm.record_live_order_error("first failure")
+        assert not self.kill_switch.is_engaged
+
+        self.rm.record_live_order_error("second failure")
+
+        assert self.kill_switch.is_engaged
+        assert "Live order error threshold reached" in self.kill_switch.reason
+
+    def test_live_fill_counter_increments_and_resets(self):
+        self.settings.live_max_fills = 0
+        self.rm.record_live_order_success(1.0)
+        self.rm.record_live_order_success(1.5)
+
+        assert self.rm.live_successful_fills_count == 2
+        assert self.rm.live_daily_notional == pytest.approx(2.5)
+
+        self.rm.reset_daily()
+        assert self.rm.live_successful_fills_count == 0
+        assert self.rm.live_daily_notional == 0.0
+
+    def test_live_fill_cap_engages_kill_switch(self):
+        self.settings.live_max_fills = 2
+
+        self.rm.record_live_order_success(1.0)
+        assert not self.kill_switch.is_engaged
+
+        self.rm.record_live_order_success(1.0)
+
+        assert self.kill_switch.is_engaged
+        assert "Live fill cap reached (2/2)" in self.kill_switch.reason
+
+        opp = _make_opportunity(profit=1.0, cost=10.0)
+        decision = self.rm.evaluate(opp)
+        assert not decision.approved
+        assert "Kill switch engaged" in decision.reason
