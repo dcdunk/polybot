@@ -1,0 +1,47 @@
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap");
+
+:root {
+  --bg-0: #03060f;
+  --bg-1: #070c18;
+  --bg-2: #0a101f;
+  --bg-3: #0e1527;
+  --line-0: rgba(57, 73, 105, 0.44);
+  --line-1: rgba(57, 73, 105, 0.72);
+  --text-0: #d8e0ef;
+  --text-1: #9eabc5;
+  --text-2: #6f7d99;
+  --green: #63d7a3;
+  --red: #ff6b80;
+  --amber: #f5c871;
+  --blue: #75a5ff;
+  --panel-radius: 8px;
+  --shell-radius: 22px;
+  --space-1: 6px;
+  --space-2: 10px;
+  --space-3: 14px;
+  --space-4: 18px;
+  --space-5: 24px;
+  --shadow-shell: 0 22px 56px rgba(0, 0, 0, 0.58);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  color: var(--text-0);
+  background:
+    radial-gradient(1300px 700px at 4% 2%, rgba(91, 118, 255, 0.38), transparent 65%),
+    radial-gradient(1100px 900px at 95% 94%, rgba(111, 83, 247, 0.22), transparent 62%),
+    linear-gradient(180deg, #0a1040 0%, #160f2f 42%, #080b16 100%);
+  font-family: "Space Grotesk", "Sora", sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+}
